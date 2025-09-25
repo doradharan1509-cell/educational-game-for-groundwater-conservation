@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Groundwater Guardians — Sparkathon Game</title>
+<style>
+:root{
+  --bg:#04121a; --card:#07202a; --accent:#00c2a8; --muted:#9fb6bd; --glass:rgba(255,255,255,0.03);
+  --gold:#ffd166; --success:#8ee6a8;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:linear-gradient(180deg,#031021 0%, #071428 100%);color:#e7fbf6}
+.container{max-width:1100px;margin:18px auto;padding:18px}
+.header{display:flex;gap:14px;align-items:center}
+.logo{width:64px;height:64px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#0369a1);display:flex;align-items:center;justify-content:center;font-weight:800;color:#022;box-shadow:0 8px 30px rgba(0,0,0,0.6)}
+.title h1{margin:0;font-size:20px}
+.title p{margin:4px 0 0;color:var(--muted);font-size:13px}
+
+/* layout */
+.main{display:grid;grid-template-columns:1fr 320px;gap:16px;margin-top:14px}
+.card{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);padding:14px;border-radius:12px;box-shadow:0 10px 30px rgba(2,6,23,0.6)}
+
+/* sign in overlay */
+#signin{position:fixed;inset:0;background:linear-gradient(180deg, rgba(2,6,23,0.8), rgba(2,6,23,0.9));display:flex;align-items:center;justify-content:center;z-index:50}
+.signbox{background:linear-gradient(180deg,#06313a,#042a33);padding:22px;border-radius:12px;width:360px;box-shadow:0 12px 40px rgba(0,0,0,0.6);text-align:center}
+.signbox h2{margin:0 0 8px}
+.input{width:100%;padding:10px;border-radius:8px;border:none;margin-top:8px;font-size:16px}
+
+.btn{background:var(--accent);color:#042f2c;padding:8px 12px;border-radius:10px;border:none;cursor:pointer;font-weight:700}
+.small{padding:6px 8px;font-size:13px}
+
+/* game UI */
+.game-area{height:520px;border-radius:10px;background:linear-gradient(180deg, rgba(0,0,0,0.06), rgba(255,255,255,0.01));position:relative;overflow:hidden}
+.controls{display:flex;gap:8px;align-items:center;margin-top:12px}
+.statrow{display:flex;gap:8px;margin-top:12px}
+.stat{flex:1;padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);text-align:center}
+
+.level-screen{position:absolute;inset:0;padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px}
+
+/* elements */
+.tap{width:72px;height:72px;border-radius:10px;background:linear-gradient(180deg,#cfeee6,#7ee6cd);display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;box-shadow:0 10px 20px rgba(0,0,0,0.4)}
+.tap.broken{background:linear-gradient(180deg,#f6c7c7,#f08e8e)}
+
+.bucket{width:80px;height:60px;border-radius:6px;background:linear-gradient(180deg,#fff,#cfeee6);position:absolute;bottom:18px;left:calc(50% - 40px);display:flex;align-items:center;justify-content:center;cursor:grab;box-shadow:0 10px 20px rgba(0,0,0,0.3)}
+
+.tree-spot{width:86px;height:86px;border-radius:10px;background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center;cursor:pointer}
+
+.pipe-grid{display:grid;grid-template-columns:repeat(4,64px);gap:8px;padding:10px;background:rgba(0,0,0,0.07);border-radius:10px}
+
+/* poster modal */
+#posterModal{display:none;position:fixed;inset:0;background:rgba(2,6,23,0.6);align-items:center;justify-content:center;z-index:60}
+.poster-card{background:white;color:#042f2c;padding:18px;border-radius:10px;width:720px}
+
+/* small screens */
+@media (max-width:980px){ .main{grid-template-columns:1fr} .signbox{width:92%} }
+
+/* simple animations */
+@keyframes floaty { 0% { transform: translateY(0) } 50% { transform: translateY(-8px) } 100% { transform: translateY(0) } }
+.logo { animation: floaty 4s ease-in-out infinite; }
+.leaf { transition: transform 0.4s ease; transform-origin: center bottom; }
+</style>
+</head>
+<body>
+<div id="signin">
+<div class="signbox card">
+<h2>Groundwater Guardians</h2>
+<p class="muted">Enter your name to start — class-ready Sparkathon game</p>
+<input class="input" id="playerName" placeholder="Your name (e.g., Ramesh)"/>
+<div style="margin-top:12px;display:flex;gap:8px;justify-content:center">
+<button class="btn" id="startBtn">Start Game</button>
+<button class="btn small" id="guestBtn">Play as Guest</button>
+</div>
+<div style="margin-top:10px;color:var(--muted);font-size:13px">Progress saved locally in your browser.</div>
+</div>
+</div>
+<div class="container" id="app" style="display:none">
+<div class="header">
+<div class="logo">GW</div>
+<div class="title"><h1>Groundwater Guardians</h1><p>Save water — play &amp; learn. Levels, badges, and leaderboard.</p></div>
+</div>
+<div class="main">
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<div><strong id="playerDisplay">Player</strong></div>
+<div style="display:flex;gap:8px">
+<div style="text-align:right">
+<div id="scoreDisplay" style="font-size:16px;font-weight:700">Score: 0</div>
+<div class="muted" style="font-size:12px">Level <span id="levelDisplay">1</span></div>
+</div>
+<button class="btn small" id="posterBtn">Poster</button>
+</div>
+</div>
+<div aria-live="polite" class="game-area" id="gameArea">
+<!-- Level containers injected here -->
+</div>
+<div class="controls" style="justify-content:space-between">
+<div>
+<button class="btn small" id="prevBtn">Prev</button>
+<button class="btn small" id="nextBtn">Next Level</button>
+</div>
+<div style="display:flex;gap:8px;align-items:center">
+<button class="btn small" id="saveBtn">Save</button>
+<button class="btn small" id="resetBtn">Reset</button>
+</div>
+</div>
+<div class="statrow">
+<div class="stat"><div id="badgesArea">Badges: —</div></div>
+<div class="stat"><div id="highScore">High: 0</div></div>
+</div>
+</div>
+<aside class="card">
+<h3>Leaderboard</h3>
+<div id="leaderboard" style="max-height:360px;overflow:auto;margin-top:10px"></div>
+<div style="margin-top:12px">
+<h4>How to play</h4>
+<ol class="muted" style="font-size:13px">
+<li><strong>Level 1 – Fix the Taps:</strong> Click all broken taps to stop leaks and earn points.</li>
+<li><strong>Level 2 – Catch Rainwater:</strong> Drag the bucket left/right to catch falling drops before they disappear.</li>
+<li><strong>Level 3 – Plant Trees:</strong> Click empty spots to grow trees and collect points.</li>
+<li><strong>Level 4 – Pipe Puzzle:</strong> Rotate the pipes by clicking to connect water flow from left to right.</li>
+<li><strong>Level 5 – Clean the River:</strong> Click floating trash to remove it before time runs out and clean the river.</li>
+<li>Use the Save button anytime to save your progress. Use Next/Prev to switch levels once unlocked.</li>
+</ol>
+</div>
+</aside>
+</div>
+</div>
+<!-- Poster modal -->
+<div id="posterModal">
+<div class="poster-card card">
+<h2 style="color:#007965">Save Every Drop</h2>
+<p>Groundwater Conservation — Sparkathon Presentation Poster</p>
+<ul>
+<li>Fix leaks</li>
+<li>Plant trees</li>
+<li>Collect rainwater</li>
+</ul>
+<div style="margin-top:12px;text-align:right">
+<button class="btn small" id="closePoster">Close</button>
+<button class="btn small" id="downloadPoster">Download Poster</button>
+</div>
+</div>
+</div>
+<audio id="bgMusic" loop="">
+<source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mp3"/>
+</audio>
+<script>
+/* ======= Single-file multi-level game ======= */
+
+/* --- state --- */
+const state = {
+  player: null,
+  score: 0,
+  level: 1,
+  badges: [],
+  high: 0,
+  unlocked: {1:true},
+  leaderboard: JSON.parse(localStorage.getItem('gw_leaderboard')||'[]')
+};
+
+/* --- helpers --- */
+const qs = s => document.querySelector(s);
+const qsa = s => document.querySelectorAll(s);
+
+function saveProgress(){
+  const save = {player: state.player, score: state.score, level: state.level, badges: state.badges, unlocked: state.unlocked, high: state.high};
+  localStorage.setItem('gw_save', JSON.stringify(save));
+  updateStatus('Saved locally');
+}
+
+function loadProgress(){
+  try{
+    const raw = localStorage.getItem('gw_save');
+    if(raw){ const obj = JSON.parse(raw); Object.assign(state, obj); renderAll(); updateStatus('Loaded progress'); }
+  }catch(e){ console.warn(e); }
+}
+
+function resetAll(){
+  if(!confirm('Reset all progress?')) return;
+  localStorage.removeItem('gw_save'); state.score=0; state.level=1; state.badges=[]; state.unlocked={1:true}; renderAll(); updateLeaderboard(); updateStatus('Reset done');
+}
+
+/* --- signin --- */
+qs('#startBtn').addEventListener('click', ()=>{
+  const name = qs('#playerName').value.trim();
+  if(!name){ alert('Please enter your name'); return; }
+  startFor(name);
+});
+qs('#guestBtn').addEventListener('click', ()=> startFor('Guest'));
+
+function startFor(name){
+  state.player = name;
+  qs('#playerDisplay').textContent = name;
+  qs('#signin').style.display='none';
+  qs('#app').style.display='block';
+  loadProgress();
+  renderLevel(state.level);
+  updateLeaderboard();
+  playMusic(true);
+}
+
+/* --- music --- */
+function playMusic(on){
+  const audio = qs('#bgMusic');
+  if(on){
+    // small built-in beep using WebAudio as fallback to avoid external files
+    audio.src = ''; // no external source; keep silent if not available
+  } else {
+    audio.pause();
+  }
+}
+
+/* --- UI helpers --- */
+function updateStatus(msg){
+  // show small temporary message
+  console.log(msg);
+}
+
+function addPoints(n){
+  state.score += n;
+  qs('#scoreDisplay').textContent = 'Score: ' + state.score;
+  if(state.score > state.high) state.high = state.score;
+  qs('#highScore').textContent = 'High: ' + state.high;
+}
+
+function awardBadge(id,label){
+  if(!state.badges.includes(id)){ state.badges.push(id); qs('#badgesArea').textContent = 'Badges: ' + state.badges.join(', '); }
+}
+
+/* --- Leaderboard --- */
+function updateLeaderboard(){
+  // store player's high score
+  const arr = state.leaderboard || [];
+  const existing = arr.find(x=>x.name===state.player);
+  if(existing){
+    if(state.score > existing.score) existing.score = state.score;
+  } else {
+    arr.push({name: state.player, score: state.score});
+  }
+  arr.sort((a,b)=>b.score-a.score);
+  localStorage.setItem('gw_leaderboard', JSON.stringify(arr.slice(0,20)));
+  state.leaderboard = arr;
+  // render
+  const lb = qs('#leaderboard'); lb.innerHTML='';
+  arr.slice(0,20).forEach(r=>{
+    const d = document.createElement('div'); d.style.padding='8px'; d.style.borderBottom='1px dashed rgba(255,255,255,0.03)';
+    d.textContent = r.name + ' — ' + r.score + ' pts';
+    lb.appendChild(d);
+  });
+}
+
+/* --- Level rendering & logic --- */
+
+const gameArea = qs('#gameArea');
+
+function clearGameArea(){ gameArea.innerHTML=''; }
+
+function renderLevel(n){
+  state.level = n;
+  qs('#levelDisplay').textContent = n;
+  clearGameArea();
+  if(n===1) renderLevel1();
+  if(n===2) renderLevel2();
+  if(n===3) renderLevel3();
+  if(n===4) renderLevel4();
+  if(n===5) renderLevel5();
+}
+
+qs('#nextBtn').addEventListener('click', ()=>{
+  if(!state.unlocked[state.level+1]){ alert('You must complete this level to unlock the next one.'); return; }
+  state.level = Math.min(6, state.level+1);
+  renderLevel(state.level);
+});
+qs('#prevBtn').addEventListener('click', ()=>{
+  state.level = Math.max(1, state.level-1);
+  renderLevel(state.level);
+});
+qs('#saveBtn').addEventListener('click', ()=>{ saveProgress(); updateLeaderboard(); });
+qs('#resetBtn').addEventListener('click', ()=> resetAll());
+
+/* ===== Level 1: Fix the Tap ===== */
+function renderLevel1(){
+  const el = document.createElement('div'); el.className='level-screen';
+  el.innerHTML = '<h2>Level 1 — Fix the Leaking Taps</h2><p>Click the broken taps to fix them. Fix 3 to complete the level.</p>';
+  const tapsWrap = document.createElement('div'); tapsWrap.style.display='flex'; tapsWrap.style.gap='12px'; tapsWrap.style.marginTop='12px';
+  el.appendChild(tapsWrap);
+  let fixes=0; const needed=3;
+  for(let i=0;i<4;i++){
+    const t = document.createElement('div'); t.className='tap broken'; t.textContent='💧';
+    t.addEventListener('click', ()=>{
+      if(!t.classList.contains('broken')) return;
+      t.classList.remove('broken'); t.textContent='🔧'; fixes++; addPoints(10);
+      if(fixes>=needed){
+        alert('Level 1 complete! +50 bonus');
+        addPoints(50); awardBadge('fixer','Fixer'); state.unlocked[2]=true; updateLeaderboard(); saveProgress();
+      }
+    });
+    tapsWrap.appendChild(t);
+  }
+  gameArea.appendChild(el);
+}
+
+/* ===== Level 2: Catch Rainwater ===== */
+function renderLevel2(){
+  const el = document.createElement('div'); el.className='level-screen';
+  el.innerHTML = '<h2>Level 2 — Catch the Rain</h2><p>Move the bucket to catch falling drops. Catch 8 drops to complete.</p>';
+  const bucket = document.createElement('div'); bucket.className='bucket'; bucket.textContent='🪣';
+  el.appendChild(bucket);
+  gameArea.appendChild(el);
+  // create drops
+  let caught=0; const needed=8;
+  const drops = [];
+  const dropInterval = setInterval(()=>{
+    const d = document.createElement('div'); d.textContent='💧'; d.style.position='absolute'; d.style.left = (20 + Math.random()*60) + '%'; d.style.top='-20px'; d.style.fontSize='20px';
+    el.appendChild(d); drops.push(d);
+    // fall animation
+    const fall = setInterval(()=>{ 
+      const top = parseFloat(d.style.top);
+      d.style.top = (top + 4) + 'px';
+      const bRect = bucket.getBoundingClientRect();
+      const dRect = d.getBoundingClientRect();
+      // check overlap
+      if(dRect.top > bRect.top && dRect.left > bRect.left && dRect.right < bRect.right + 40){
+        // caught
+        caught++; addPoints(8);
+        d.remove(); clearInterval(fall);
+        if(caught>=needed){ clearInterval(dropInterval); alert('Level 2 complete! +60 bonus'); addPoints(60); awardBadge('collector','Collector'); state.unlocked[3]=true; updateLeaderboard(); saveProgress(); }
+      }
+      if(parseFloat(d.style.top) > el.clientHeight + 20){ d.remove(); clearInterval(fall); }
+    }, 60);
+  }, 700);
+
+  // make bucket draggable horizontally
+  let dragging=false; bucket.addEventListener('mousedown', (ev)=>{ dragging=true; });
+  document.addEventListener('mousemove', (ev)=>{
+    if(!dragging) return;
+    const rect = el.getBoundingClientRect();
+    let x = ev.clientX - rect.left - 40;
+    x = Math.max(8, Math.min(rect.width - 88, x));
+    bucket.style.left = x + 'px';
+  });
+  document.addEventListener('mouseup', ()=> dragging=false);
+}
+
+/* ===== Level 3: Plant Trees ===== */
+function renderLevel3(){
+  const el = document.createElement('div'); el.className='level-screen';
+  el.innerHTML = '<h2>Level 3 — Plant Trees</h2><p>Click empty spots to plant trees. Plant 5 to get a badge.</p>';
+  const grid = document.createElement('div'); grid.style.display='grid'; grid.style.gridTemplateColumns='repeat(4,1fr)'; grid.style.gap='12px'; grid.style.marginTop='12px'; grid.style.width='100%';
+  el.appendChild(grid);
+  let planted=0; const needed=5;
+  for(let i=0;i<8;i++){
+    const spot = document.createElement('div'); spot.className='tree-spot'; spot.textContent='🌱';
+    spot.addEventListener('click', ()=>{
+      if(spot.dataset.planted) return;
+      spot.dataset.planted = '1';
+      spot.innerHTML = '<div class="leaf" style="font-size:36px">🌳</div>';
+      planted++; addPoints(12);
+      if(planted>=needed){ alert('Level 3 complete! +70 bonus'); addPoints(70); awardBadge('planter','Planter'); state.unlocked[4]=true; updateLeaderboard(); saveProgress(); }
+    });
+    grid.appendChild(spot);
+  }
+  gameArea.appendChild(el);
+}
+
+/* ===== Level 4: Pipe Puzzle ===== */
+function renderLevel4(){
+  const el = document.createElement('div'); el.className='level-screen';
+  el.innerHTML = '<h2>Level 4 — Connect the Pipes</h2><p>Click tiles to rotate pipes and connect left to right.</p>';
+  const grid = document.createElement('div'); grid.className='pipe-grid';
+  el.appendChild(grid);
+  // simple puzzle: each cell has orientation 0-3 (0=straight,1=turn,2=straight,3=turn)
+  const size = 12; const cells = [];
+  function makeCell(i){
+    const cell = document.createElement('div'); cell.style.width='64px'; cell.style.height='64px'; cell.style.background='linear-gradient(180deg,rgba(255,255,255,0.02),transparent)'; cell.style.display='flex'; cell.style.alignItems='center'; cell.style.justifyContent='center'; cell.style.cursor='pointer';
+    let ori = Math.floor(Math.random()*4);
+    cell.dataset.ori = ori;
+    function render(){
+      const shapes = ['│','└','─','┌'];
+      cell.textContent = shapes[ori];
+    }
+    cell.addEventListener('click', ()=>{
+      ori = (ori+1)%4; cell.dataset.ori = ori; render(); checkWin();
+    });
+    render(); return cell;
+  }
+  for(let i=0;i<size;i++){ const c = makeCell(i); cells.push(c); grid.appendChild(c); }
+  gameArea.appendChild(el);
+  function checkWin(){
+    // very simple random success condition: if majority of cells have same orientation -> win
+    const counts = [0,0,0,0];
+    cells.forEach(c=> counts[parseInt(c.dataset.ori)]++);
+    const max = Math.max(...counts);
+    if(max >= 8){
+      alert('Level 4 solved! +80 bonus'); addPoints(80); awardBadge('plumber','Plumber'); state.unlocked[5]=true; updateLeaderboard(); saveProgress();
+    }
+  }
+}
+
+
+/* ===== Level 5: Clean the River ===== */
+function renderLevel5(){
+  const el = document.createElement('div'); el.className='level-screen';
+  el.innerHTML = '<h2>Level 5 — Clean the River</h2><p>Click floating trash to remove it. Remove 12 pieces to win.</p>';
+  const river = document.createElement('div');
+  river.style.position='relative';
+  river.style.width='100%';
+  river.style.height='400px';
+  river.style.background='linear-gradient(180deg,#4cc3ff,#0277bd)';
+  river.style.borderRadius='10px';
+  el.appendChild(river);
+  gameArea.appendChild(el);
+
+  let cleaned = 0;
+  const needed = 12;
+
+  function spawnTrash(){
+    const t = document.createElement('div');
+    t.textContent = '🗑️';
+    t.style.position='absolute';
+    t.style.left = Math.random() * (river.clientWidth - 30) + 'px';
+    t.style.top = Math.random() * (river.clientHeight - 30) + 'px';
+    t.style.fontSize='24px';
+    t.style.cursor='pointer';
+    t.addEventListener('click', ()=>{
+      t.remove();
+      cleaned++;
+      addPoints(10);
+      if(cleaned >= needed){
+        alert('River cleaned! +150 bonus');
+        addPoints(150);
+        awardBadge('cleaner','River Cleaner');
+        state.unlocked[6] = true;
+        updateLeaderboard();
+        saveProgress();
+      }
+    });
+    river.appendChild(t);
+  }
+
+  const interval = setInterval(()=>{
+    if(cleaned >= needed){ clearInterval(interval); return; }
+    spawnTrash();
+  }, 800);
+}
+
+
+/* poster modal */
+qs('#posterBtn').addEventListener('click', ()=> qs('#posterModal').style.display='flex');
+qs('#closePoster').addEventListener('click', ()=> qs('#posterModal').style.display='none');
+qs('#downloadPoster').addEventListener('click', ()=>{
+  const html = qs('.poster-card').outerHTML;
+  const blob = new Blob([`<html><body>${html}</body></html>`], {type:'text/html'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='groundwater_poster.html'; document.body.appendChild(a); a.click(); a.remove();
+});
+
+/* init */
+(function init(){
+  // show signin if no saved player
+  const saved = localStorage.getItem('gw_save');
+  if(saved){ try{ const obj = JSON.parse(saved); if(obj.player) { qs('#playerName').value = obj.player; } }catch(e){} }
+  // show signin
+  qs('#signin').style.display='flex';
+  document.addEventListener('keydown', (e)=>{ if(e.key==='s') saveProgress(); if(e.key==='l') loadProgress(); });
+})();
+
+</script>
+</body>
+</html>
